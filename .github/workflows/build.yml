@@ -1,0 +1,75 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Core tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        run: cd FlixCore && swift test
+
+  build:
+    name: Unsigned IPA
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: brew install xcodegen
+
+      - name: Poppins font (SIL Open Font License, from Google Fonts)
+        run: |
+          mkdir -p App/Resources/Fonts
+          for w in Regular Medium SemiBold Bold ExtraBold; do
+            curl -fsSL -o "App/Resources/Fonts/Poppins-$w.ttf" "https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-$w.ttf"
+          done
+
+      - name: Generate project + VLC
+        run: |
+          xcodegen generate
+          pod install --repo-update
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Flixify.xcworkspace -scheme Flixify -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*(FlixCore|App/Sources)|\*\* BUILD" || true
+          test -d build/Build/Products/Release-iphoneos/Flixify.app
+
+      - name: Show errors
+        if: failure()
+        run: grep -E "error:" -A3 build.log | head -150 || true
+
+      - name: Package
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Flixify.app Payload/
+          zip -qry Flixify.ipa Payload
+          ls -lh Flixify.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Flixify-ipa
+          path: Flixify.ipa
+
+      - name: Publish as the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest Flixify.ipa -t "Flixify for iPhone (latest build)" -n "Built from ${GITHUB_SHA::7}. Install with Sideloadly or AltStore (see README)."

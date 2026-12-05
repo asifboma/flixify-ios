@@ -1,0 +1,13 @@
+*.xcodeproj/
+*.xcworkspace/
+Pods/
+Podfile.lock
+build/
+Payload/
+*.ipa
+.build/
+.swiftpm/
+App/Info.plist
+App/Resources/Fonts/
+DerivedData/
+.DS_Store
