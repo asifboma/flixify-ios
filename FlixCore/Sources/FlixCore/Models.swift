@@ -115,6 +115,11 @@ public struct Season: Identifiable, Hashable, Sendable {
     public let sub: String
     public let folder: String
     public var episodes: [Episode]
+    /// "Season 2" or "Season 2 · Part 1"
+    public var title: String {
+        if sub.isEmpty { return label }
+        return label + " · " + sub
+    }
 }
 
 public struct Version: Identifiable, Hashable, Sendable {

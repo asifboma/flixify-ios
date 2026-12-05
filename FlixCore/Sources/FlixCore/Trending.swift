@@ -101,8 +101,11 @@ public final class Trending: ObservableObject {
         if let url = URL(string: "https://public.api.bsky.app/xrpc/app.bsky.unspecced.getTrends?limit=25"),
            let j = try? await Net.json(url) as? [String: Any] {
             for t in (j["trends"] as? [[String: Any]]) ?? [] {
-                out.append(Talk(q: (t["displayName"] as? String) ?? (t["topic"] as? String) ?? "",
-                                desc: ((t["description"] as? String) ?? "") + " " + ((t["category"] as? String) ?? ""), posts: (t["postCount"] as? Int) ?? 0))
+                let name: String = (t["displayName"] as? String) ?? (t["topic"] as? String) ?? ""
+                let d1: String = (t["description"] as? String) ?? ""
+                let d2: String = (t["category"] as? String) ?? ""
+                let posts: Int = (t["postCount"] as? Int) ?? 0
+                out.append(Talk(q: name, desc: d1 + " " + d2, posts: posts))
             }
         }
         if let url = URL(string: "https://public.api.bsky.app/xrpc/app.bsky.unspecced.getTrendingTopics?limit=25"),

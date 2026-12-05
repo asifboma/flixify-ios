@@ -158,11 +158,11 @@ struct TitleView: View {
             if d.seasons.count > 1 {
                 Menu {
                     ForEach(d.seasons) { x in
-                        Button((x.sub.isEmpty ? x.label : x.label + " · " + x.sub) + "  (\(x.episodes.count))") { seasonIdx = x.id }
+                        Button("\(x.title)  (\(x.episodes.count))") { seasonIdx = x.id }
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        Text(s.map { $0.sub.isEmpty ? $0.label : $0.label + " · " + $0.sub } ?? "").font(Theme.font(15, .semibold))
+                        Text(s?.title ?? "").font(Theme.font(15, .semibold))
                         Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
                     }
                     .padding(.horizontal, 14).padding(.vertical, 8)
@@ -170,7 +170,7 @@ struct TitleView: View {
                 }
                 .foregroundColor(.white)
             } else if let s {
-                Text(s.sub.isEmpty ? s.label : s.label + " · " + s.sub).font(Theme.font(15, .semibold))
+                Text(s.title).font(Theme.font(15, .semibold))
             }
             if let s {
                 ForEach(s.episodes) { ep in episodeRow(ep, d) }

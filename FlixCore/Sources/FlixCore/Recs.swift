@@ -48,6 +48,11 @@ public struct RecsContext: @unchecked Sendable {
 public enum Recs {
     static let day = 86_400_000.0
 
+    static func langKey(_ cat: Category?) -> String {
+        guard let cat else { return "|" }
+        return cat.lang + "|" + cat.type
+    }
+
     struct Profile {
         var cat: [String: Double] = [:], lang: [String: Double] = [:], genre: [String: Double] = [:], dec: [Int: Double] = [:]
         var n = 0.0
@@ -62,7 +67,7 @@ public enum Recs {
             let w = pow(0.5, (now - h.ts) / (30 * day)) * (1 + Double(min(h.n, 6)) * 0.25)
             let cat = it.cat
             p.cat[it.c, default: 0] += w
-            p.lang[(cat?.lang ?? "") + "|" + (cat?.type ?? ""), default: 0] += w
+            p.lang[langKey(cat), default: 0] += w
             for g in ctx.m(it)?.g ?? [] { p.genre[g, default: 0] += w }
             let dec = it.year / 10 * 10
             if dec > 0 { p.dec[dec, default: 0] += w }
@@ -85,7 +90,7 @@ public enum Recs {
         let cat = it.cat
         var s = 0.0
         s += 1.6 * (p.cat[it.c] ?? 0) / p.mx.cat
-        s += 1.4 * (p.lang[(cat?.lang ?? "") + "|" + (cat?.type ?? "")] ?? 0) / p.mx.lang
+        s += 1.4 * (p.lang[langKey(cat)] ?? 0) / p.mx.lang
         if let g = m?.g, !g.isEmpty { s += 2.6 * g.reduce(0) { $0 + (p.genre[$1] ?? 0) } / p.mx.genre / Double(g.count).squareRoot() }
         s += 0.5 * (p.dec[it.year / 10 * 10] ?? 0) / p.mx.dec
         let age = (now - it.t) / day

@@ -331,7 +331,10 @@ public final class Library: ObservableObject {
         rest = Rx(#"^[._\s-]+"#).replaceFirst(rest, "")
         let first = rest.split(whereSeparator: { "._ -".contains($0) }).first.map(String.init) ?? ""
         let lang = Names.langName(first)
-        return (lang.isEmpty ? "Subtitle" : lang) + (Rx("sdh|cc", true).test(rest) ? " (CC)" : "") + (Rx("forced", true).test(rest) ? " (Forced)" : "")
+        var out: String = lang.isEmpty ? "Subtitle" : lang
+        if Rx("sdh|cc", true).test(rest) { out += " (CC)" }
+        if Rx("forced", true).test(rest) { out += " (Forced)" }
+        return out
     }
 
     nonisolated static func subsFor(_ v: ListEntry, _ subs: [ListEntry]) -> [SubFile] {
@@ -406,28 +409,43 @@ public final class Library: ObservableObject {
                 bySeason[sn, default: []].append(ep)
             }
             for sn in order {
-                let list = bySeason[sn]!.sorted { a, b in a.e != b.e ? a.e < b.e : a.u.localizedStandardCompare(b.u) == .orderedAscending }
-                let label = sn < 800 ? "Season \(sn)" : sp.label
-                let id = label + (sp.sub.isEmpty ? "" : " " + sp.sub) + "|" + g.name
+                let list: [Episode] = bySeason[sn]!.sorted { (a: Episode, b: Episode) -> Bool in
+                    if a.e != b.e { return a.e < b.e }
+                    return a.u.localizedStandardCompare(b.u) == .orderedAscending
+                }
+                let label: String = sn < 800 ? "Season \(sn)" : sp.label
+                let subPart: String = sp.sub.isEmpty ? "" : " " + sp.sub
+                let id: String = label + subPart + "|" + g.name
                 let s = Season(id: 0, n: sn, label: label, sub: sp.sub, folder: g.name, episodes: list)
                 if let i = seasons.firstIndex(where: { $0.id == id }) { seasons[i].season = s } else { seasons.append((id, s)) }
             }
         }
-        var arr = seasons.map { $0.season }.sorted { a, b in a.n != b.n ? a.n < b.n : a.folder.localizedStandardCompare(b.folder) == .orderedAscending }
+        var arr: [Season] = []
+        for p in seasons { arr.append(p.season) }
+        arr.sort { (a: Season, b: Season) -> Bool in
+            if a.n != b.n { return a.n < b.n }
+            return a.folder.localizedStandardCompare(b.folder) == .orderedAscending
+        }
         var counts: [String: Int] = [:]
         for s in arr { counts[s.label, default: 0] += 1 }
         for i in arr.indices where (counts[arr[i].label] ?? 0) > 1 {
             // same season twice (e.g. 720p + 1080p folders): keep both, name the difference
             if let q = rxFolderQ.match(arr[i].folder)?[1] { arr[i].label += " (\(q))" }
-            else if arr[i].sub.isEmpty { arr[i].label += " (" + (arr[i].folder.components(separatedBy: " / ").last ?? "") + ")" }
+            else if arr[i].sub.isEmpty {
+                let last: String = arr[i].folder.components(separatedBy: " / ").last ?? ""
+                arr[i].label += " (\(last))"
+            }
         }
         for i in arr.indices {
             arr[i].id = i
             let sn = arr[i].n
             for j in arr[i].episodes.indices {
                 let e = arr[i].episodes[j]
-                arr[i].episodes[j].label = (e.e2.map { "\(e.e)-\($0)" } ?? "\(e.e)") + ". " + (e.title.isEmpty ? "Episode \(e.e)" : e.title)
-                arr[i].episodes[j].code = (sn < 800 ? "S\(sn):" : "") + "E\(e.e)"
+                var num: String = "\(e.e)"
+                if let e2 = e.e2 { num += "-\(e2)" }
+                let name: String = e.title.isEmpty ? "Episode \(e.e)" : e.title
+                arr[i].episodes[j].label = num + ". " + name
+                arr[i].episodes[j].code = sn < 800 ? "S\(sn):E\(e.e)" : "E\(e.e)"
                 arr[i].episodes[j].season = sn
             }
         }

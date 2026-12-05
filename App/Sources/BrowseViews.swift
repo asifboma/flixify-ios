@@ -293,6 +293,8 @@ struct MyListView: View {
     func lastWatched(_ it: Item) -> String {
         guard let p = user.progress(of: it.u).values.max(by: { $0.ts < $1.ts }) else { return "" }
         let what = p.code.isEmpty ? "" : p.code + " · "
-        return what + (p.done ? "Finished" : "\(timeText(p.pos)) watched") + " · " + agoText(p.ts)
+        let state: String = p.done ? "Finished" : "\(timeText(p.pos)) watched"
+        let ago: String = agoText(p.ts)
+        return "\(what)\(state) · \(ago)"
     }
 }
